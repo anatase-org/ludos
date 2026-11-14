@@ -66,6 +66,7 @@ EROFS_FEATURES = "ztailpacking,fragments"
 BIOS_GRUB_DIR = Path("boot/grub/i386-pc")
 BIOS_ELTORITO_IMAGE = BIOS_GRUB_DIR / "eltorito.img"
 LIVE_ROOT_IMAGE = Path("LiveOS/squashfs.img")
+# Export only the shared EFI payload to ISOs. The sibling sd/ payload is disk-only.
 LUDOS_EFI_ASSET_DIR = Path("/usr/lib/ludos/efi")
 LUDOS_EFI_BOOT_ASSETS = Path("ludos-efi")
 BIOS_GRUB_MODULES = (

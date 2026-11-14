@@ -971,6 +971,10 @@ class InstallerHelperTests(unittest.TestCase):
             (payload / "anatase.der").write_text("cert", encoding="utf-8")
             (payload / "EFI/anatase").mkdir(parents=True)
             (payload / "EFI/anatase/tool.efi").write_text("tool", encoding="utf-8")
+            sd_payload = boot_assets / "ludos-sd"
+            sd_payload.mkdir()
+            for name in ("config.txt", "rpi-u-boot.bin", "bcm2712-rpi-500.dtb"):
+                (sd_payload / name).write_text("sd only", encoding="utf-8")
             efi_root = root / "efi-tree"
             (efi_root / "EFI/BOOT").mkdir(parents=True)
             (efi_root / "EFI/BOOT/BOOTX64.EFI").write_text("shim", encoding="utf-8")
@@ -985,6 +989,10 @@ class InstallerHelperTests(unittest.TestCase):
             self.assertEqual(
                 (efi_root / "EFI/BOOT/BOOTX64.EFI").read_text(encoding="utf-8"),
                 "shim",
+            )
+            self.assertEqual(
+                {p.relative_to(efi_root).as_posix() for p in efi_root.rglob("*") if p.is_file()},
+                {"anatase.der", "EFI/anatase/tool.efi", "EFI/BOOT/BOOTX64.EFI"},
             )
 
     def test_tool_command_uses_orchestrator_not_payload_ref(self) -> None:

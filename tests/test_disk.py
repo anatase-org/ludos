@@ -358,6 +358,38 @@ class DiskFlatpakTests(unittest.TestCase):
 
 
 class DiskBuilderTests(unittest.TestCase):
+    def test_disk_esp_merges_efi_and_optional_sd_payloads(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            script = _disk_builder_script(_context(root))
+            payload_script = script.split('disk_status "Preparing UEFI boot assets"\n', 1)[1]
+            payload_script = payload_script.split('mkdir -p "$SYSROOT/boot/grub2"', 1)[0]
+            deploy = root / 'deploy'
+            efi = deploy / 'usr/lib/ludos/efi'
+            efi.mkdir(parents=True)
+            (efi / 'ANATASE-KEY-ENROLLME.der').write_text('cert')
+
+            for sd_present in (False, True):
+                with self.subTest(sd_present=sd_present):
+                    esp = root / f'esp-{sd_present}'
+                    esp.mkdir()
+                    if sd_present:
+                        sd = deploy / 'usr/lib/ludos/sd'
+                        (sd / 'overlays').mkdir(parents=True)
+                        (sd / 'config.txt').write_text('config')
+                        (sd / 'rpi-u-boot.bin').write_text('uboot')
+                        (sd / 'overlays/pi.dtbo').write_text('overlay')
+                    subprocess.run(
+                        ['bash', '-euc', payload_script],
+                        env=dict(os.environ, DEPLOY=str(deploy), ESP_TREE=str(esp)),
+                        check=True,
+                    )
+                    self.assertEqual((esp / 'ANATASE-KEY-ENROLLME.der').read_text(), 'cert')
+                    self.assertEqual((esp / 'config.txt').exists(), sd_present)
+                    if sd_present:
+                        self.assertEqual((esp / 'rpi-u-boot.bin').read_text(), 'uboot')
+                        self.assertEqual((esp / 'overlays/pi.dtbo').read_text(), 'overlay')
+
     def test_command_is_rootless_and_has_no_devices(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             command = _disk_builder_command(_context(Path(tmp)))

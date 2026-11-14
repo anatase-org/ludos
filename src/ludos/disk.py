@@ -663,6 +663,9 @@ disk_status "Preparing UEFI boot assets"
 if test -d "$DEPLOY/usr/lib/ludos/efi"; then
     cp -R "$DEPLOY/usr/lib/ludos/efi/." "$ESP_TREE/"
 fi
+if test -d "$DEPLOY/usr/lib/ludos/sd"; then
+    cp -R "$DEPLOY/usr/lib/ludos/sd/." "$ESP_TREE/"
+fi
 mkdir -p "$SYSROOT/boot/grub2"
 cat "$DEPLOY/usr/lib/bootupd/grub2-static/grub-static-pre.cfg" \
     "$DEPLOY"/usr/lib/bootupd/grub2-static/configs.d/*.cfg \
