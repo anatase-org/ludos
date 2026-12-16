@@ -1741,7 +1741,7 @@ specs:
         self.assertIn("for dir in kio/servicemenus plasma/kickeractions; do", containerfile)
         self.assertNotIn("for dir in mime dbus-1", containerfile)
 
-    def test_flatpak_image_build_labels_with_buildah_squash_commit(
+    def test_flatpak_image_build_keeps_large_appstream_labels_out_of_argv(
         self,
     ) -> None:
         with tempfile.TemporaryDirectory() as temp:
@@ -1764,6 +1764,11 @@ specs:
             )
             streamed = []
             runs = []
+            description = "é" * 65536
+            appdata = (
+                r'<component type="desktop-application"><name>$HOME\Kate</name>'
+                f"<description><p>{description}</p></description></component>"
+            )
 
             def run_streamed(command, **_kwargs):
                 streamed.append(command)
@@ -1788,7 +1793,7 @@ specs:
                 patch(
                     "ludos.flatpaks._flatpak_appstream_labels",
                     return_value={
-                        "org.freedesktop.appstream.appdata": "<component/>",
+                        "org.freedesktop.appstream.appdata": appdata,
                         "org.freedesktop.appstream.icon-64": "data:image/png;base64,AA==",
                     },
                 ) as appstream_labels,
@@ -1832,6 +1837,7 @@ specs:
                 "podman",
                 "build",
                 "--pull=false",
+                "--quiet",
                 "--iidfile",
                 str(build_dir / "final-image.id"),
                 "--file",
@@ -1984,7 +1990,20 @@ specs:
         podman_cp.assert_not_called()
         self.assertIn("FROM scratch", final_containerfile)
         self.assertIn("COPY --from=sha256:buildimageid /out/ /", final_containerfile)
-        self.assertNotIn("LABEL ", final_containerfile)
+        self.assertIn(
+            r'LABEL org.freedesktop.appstream.appdata="<component type=\"desktop-application\">'
+            r'<name>\$HOME\\Kate</name>'
+            f'<description><p>{description}</p></description></component>"\n',
+            final_containerfile,
+        )
+        self.assertIn(
+            'LABEL org.freedesktop.appstream.icon-64="data:image/png;base64,AA=="\n',
+            final_containerfile,
+        )
+        self.assertNotIn("org.flatpak.metadata", final_containerfile)
+        for command, _ in runs:
+            if command[:3] == ["buildah", "config", "--label"]:
+                self.assertFalse(command[3].startswith("org.freedesktop.appstream."))
 
     def test_stage_flatpak_files_copies_local_files_after_build(self) -> None:
         with tempfile.TemporaryDirectory() as temp:

@@ -1634,15 +1634,25 @@ def _run_flatpak_image_build(
             download_size=payload_size,
             installed_size=payload_size,
         )
-        labels = (
+        # AppStream XML and icons can exceed Linux's per-argument size limit.
+        # Keep multiline metadata in Buildah so its newlines survive unchanged.
+        containerfile_labels = {}
+        multiline_labels = []
+        for key, value in appstream_labels.items():
+            if "\n" in value or "\r" in value:
+                multiline_labels.append((key, value))
+            else:
+                containerfile_labels[key] = value
+        buildah_labels = (
             *base_labels,
             (LUDOS_TAG_LABEL, _image_tag(image)),
             *commit_metadata_labels.items(),
-            *tuple(sorted(appstream_labels.items())),
+            *multiline_labels,
         )
         _write_flatpak_final_containerfile(
             final_containerfile,
             build_image_id=build_image_id,
+            labels=containerfile_labels,
         )
 
         command = _flatpak_final_image_build_command(
@@ -1662,7 +1672,7 @@ def _run_flatpak_image_build(
             buildah,
             source_image=final_image_id,
             image=image,
-            labels=labels,
+            labels=buildah_labels,
             arch=arch,
         )
     finally:
@@ -1733,6 +1743,7 @@ def _flatpak_final_image_build_command(
         "build",
         *(["--platform", _oci_platform(arch)] if arch else []),
         "--pull=false",
+        "--quiet",  # Avoid printing the full AppStream labels in build logs.
         "--iidfile",
         str(iidfile),
         "--file",
@@ -1817,11 +1828,15 @@ def _write_flatpak_final_containerfile(
     containerfile: Path,
     *,
     build_image_id: str,
+    labels: dict[str, str],
 ) -> None:
     lines = [
         "FROM scratch",
         f"COPY --from={build_image_id} /out/ /",
     ]
+    for key, value in sorted(labels.items()):
+        escaped = value.replace("\\", "\\\\").replace('"', '\\"').replace("$", "\\$")
+        lines.append(f'LABEL {key}="{escaped}"')
     containerfile.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
