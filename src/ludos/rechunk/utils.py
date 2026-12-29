@@ -112,6 +112,7 @@ def get_update_matrix(packages: list[MetaPackage], biweekly: bool = True):
                 continue
 
             _, w, d = u.isocalendar()
+            w -= 1  # ISO weeks start at 1, matrix columns at 0.
             if biweekly:
                 p_upd[i, 2 * w + (d >= 4)] = 1
             else:
